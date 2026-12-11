@@ -54,7 +54,7 @@ app.innerHTML = `
       <section class="view" id="view-id">
         <div class="welcome"><div><h2>Prepare identity card documents</h2><p>Crop and arrange a customer's existing card image. Printed identity details are never altered.</p></div></div>
         <div class="tool-card"><h3>Choose an ID card preset</h3><div class="preset-grid" id="idPresets"><button class="preset">Aadhaar</button><button class="preset">Voter ID</button><button class="preset">ABHA</button><button class="preset">Ayushman</button><button class="preset">Other ID</button></div>
-          <div class="form-grid"><label>Print format<select id="idFormat"><option value="original">Original card size</option><option value="a4">Full-page A4</option><option value="both">Both formats</option></select></label><label>Card sides<select><option>Front and back</option><option>Front only</option><option>Back only</option></select></label></div>
+          <p class="muted-copy">Standard card crop is 85.6 × 54 mm. Choose separate front and back images below. Export each side or an A4 sheet.</p>
           <button class="secondary-btn" data-go-import>＋ Import ID card files</button>
         </div>
         <div class="info-banner">Select an imported image, prepare a standard 85.6 × 54 mm card crop, then export card-size or A4 output.</div>
@@ -152,7 +152,7 @@ $('#photoPresets .preset').forEach(b=>b.addEventListener("click",()=>{const t=b.
 const idCardBox=document.querySelector("#view-id .tool-card");
 if(idCardBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Front image<select id="idSource"></select></label><label>Back image (optional)<select id="idSourceBack"><option value="">Not selected</option></select></label><button class="primary-btn" id="idPrepare">Prepare front and back</button><button class="secondary-btn" id="idCardSave" disabled>Download front image</button><button class="secondary-btn" id="idBackSave" disabled>Download back image</button><button class="secondary-btn" id="idA4Save" disabled>Download A4 front/back sheet</button><canvas id="idCanvas" class="output-preview"></canvas><canvas id="idCanvasBack" class="output-preview"></canvas>';idCardBox.append(controls)}
 const photoBox=document.querySelector("#view-photo .tool-card");
-if(photoBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Source portrait<select id="photoSource"></select></label><label>Custom width (mm)<input id="photoWidth" type="number" min="10" max="100" value="35"></label><label>Custom height (mm)<input id="photoHeight" type="number" min="10" max="100" value="45"></label><button class="primary-btn" id="photoPrepare">Prepare portrait</button><button class="secondary-btn" id="photoSheetSave" disabled>Download print sheet</button><canvas id="photoCanvas" class="output-preview"></canvas>';photoBox.append(controls)}
+if(photoBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Source portrait<select id="photoSource"></select></label><label>Custom width (mm)<input id="photoWidth" type="number" min="10" max="100" value="35"></label><label>Custom height (mm)<input id="photoHeight" type="number" min="10" max="100" value="45"></label><button class="primary-btn" id="photoPrepare">Prepare portrait</button><button class="secondary-btn" id="photoSheetSave" disabled>Download print-sheet PDF</button><canvas id="photoCanvas" class="output-preview"></canvas>';photoBox.append(controls)}
 $("#idPrepare")?.addEventListener("click",async()=>{const item=getImage($("#idSource")?.value);if(!item)return;try{const img=await loadImage(item.file);idPrepared=cropImage(img,85.6/54);idBackPrepared=null;if($("#idSourceBack")?.value){const backItem=getImage($("#idSourceBack").value);if(backItem){const backImg=await loadImage(backItem.file);idBackPrepared=cropImage(backImg,85.6/54)}}const c=$("#idCanvas");c.width=idPrepared.width;c.height=idPrepared.height;c.getContext("2d").drawImage(idPrepared,0,0);const backCanvas=$("#idCanvasBack");backCanvas.width=0;backCanvas.height=0;if(idBackPrepared){backCanvas.width=idBackPrepared.width;backCanvas.height=idBackPrepared.height;backCanvas.getContext("2d").drawImage(idBackPrepared,0,0)}$("#idCardSave").disabled=$("#idA4Save").disabled=false;$("#idBackSave").disabled=!idBackPrepared;addHistory("ID",item.file.name,"ID card crop prepared");showToast("ID card crop ready. Review before printing.")}catch(e){showToast(e.message)}});
 $("#idCardSave")?.addEventListener("click",()=>{if(!idPrepared)return;const c=document.createElement("canvas");c.width=mmPx(85.6);c.height=mmPx(54);c.getContext("2d").drawImage(idPrepared,0,0,c.width,c.height);saveCanvas(c,"id-card-front-85x54mm.png")});
 $("#idBackSave")?.addEventListener("click",()=>{if(!idBackPrepared)return;const c=document.createElement("canvas");c.width=mmPx(85.6);c.height=mmPx(54);c.getContext("2d").drawImage(idBackPrepared,0,0,c.width,c.height);saveCanvas(c,"id-card-back-85x54mm.png")});
@@ -221,6 +221,23 @@ $("#batchPdfBtn")?.addEventListener("click",async()=>{
   showToast("A4 batch PDF created with "+pages.length+" page(s).");
  }catch(error){showToast("Batch export failed: "+error.message)}
 });
+
+
+async function loadWindowsPrinters(){
+ const select=$("#printerSelect");if(!select)return;
+ if(!window.__TAURI_INTERNALS__){select.innerHTML='<option value="">Windows printer list appears in the desktop app</option>';return}
+ try{
+  const names=await invoke("get_printers"),defaultName=await invoke("get_default_printer");
+  select.innerHTML=names.length?names.map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+(name===defaultName?" (Default)":"")+'</option>').join(""):'<option value="">No Windows printers found</option>';
+  if(defaultName)select.value=defaultName;
+  try{const saved=JSON.parse(localStorage.getItem("aditya-smart-studio-printer-preset")||"[]");$$("#view-print select").forEach((el,index)=>{if(saved[index]&&[...el.options].some(option=>option.value===saved[index]))el.value=saved[index]})}catch(e){}
+  $("#printerStatus") && ($("#printerStatus").textContent=names.length+" installed printer(s) found. Choose your printer in the Windows print dialog.");
+ }catch(error){
+  select.innerHTML='<option value="">Could not read Windows printers</option>';
+  $("#printerStatus") && ($("#printerStatus").textContent="Printer discovery error: "+String(error));
+ }
+}
+loadWindowsPrinters();
 
 function addFiles(fileList) {
   const files = [...fileList];
