@@ -1,13 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-
-:root{font-family:"DM Sans",Segoe UI,sans-serif;color:#202938;background:#f5f7fa;font-synthesis:none;text-rendering:optimizeLegibility}
+:root{font-family:"Segoe UI",Arial,sans-serif;color:#202938;background:#f5f7fa;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}
 body{margin:0;min-width:900px;min-height:100vh}
 button{font:inherit;cursor:pointer}
 .shell{display:flex;min-height:100vh}
 .sidebar{width:248px;background:#111c2e;color:#fff;padding:27px 17px 20px;display:flex;flex-direction:column;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:11px;padding:0 9px 42px}
-.brand-mark{width:39px;height:39px;border-radius:11px;background:#e64b43;display:grid;place-items:center;font:800 15px Manrope;color:white;box-shadow:0 5px 15px #e64b4330}
+.brand-mark{width:39px;height:39px;border-radius:11px;background:#e64b43;display:grid;place-items:center;font:800 15px "Segoe UI";color:white;box-shadow:0 5px 15px #e64b4330}
 .brand strong,.brand span{display:block;font:800 13px Manrope;letter-spacing:1.1px}
 .brand span{font-size:10px;letter-spacing:2px;color:#aab6c7;margin-top:3px}
 .nav-label,.eyebrow{font-size:10px;font-weight:700;letter-spacing:1.5px;color:#91a0b5}
