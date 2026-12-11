@@ -122,7 +122,6 @@ function renderQueue() {
   }).join("") : '<div class="empty-state"><div class="empty-icon">▤</div><strong>Your documents will appear here</strong><span>Add one file or multiple files to get started.</span></div>';
   $("#fileList").innerHTML = markup;
   if (typeof updateModuleFileOptions === "function") updateModuleFileOptions();
-  $("#recentList").innerHTML = count ? markup : '<div class="empty-state"><strong>No recent jobs yet</strong><span>Imported files will appear here.</span></div>';
 }
 
 function addFiles(fileList) {
@@ -138,6 +137,7 @@ function addFiles(fileList) {
     const duplicate = queue.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified);
     if (duplicate) return;
     queue.push({ file, url: URL.createObjectURL(file), isPdf: file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), id: crypto.randomUUID() });
+    if (typeof addHistory === "function") addHistory("IMPORT", file.name, "Imported to workspace");
     added++;
   });
   renderQueue();
@@ -170,7 +170,7 @@ function replaceEdgeBackground(canvas,hex){
  const rgb=[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
  for(let x=0;x<w;x++){stack.push(x,(h-1)*w+x)}for(let y=1;y<h-1;y++){stack.push(y*w,y*w+w-1)}
  const threshold=72;
- while(stack.length){const p=stack.pop();if(p<0||p>=w*h||seen[p])continue;seen[p]=1;const i=p*4,dist=Math.abs(d[i]-base[0])+Math.abs(d[i+1]-base[1])+Math.abs(d[i+2]-base[2]);if(dist>threshold*3)continue;d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];stack.push(p-1,p+1,p-w,p+w)}
+ while(stack.length){const p=stack.pop();if(p<0||p>=w*h||seen[p])continue;seen[p]=1;const i=p*4,dist=Math.abs(d[i]-base[0])+Math.abs(d[i+1]-base[1])+Math.abs(d[i+2]-base[2]);if(dist>threshold*3)continue;d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];const x=p%w,y=Math.floor(p/w);if(x>0)stack.push(p-1);if(x<w-1)stack.push(p+1);if(y>0)stack.push(p-w);if(y<h-1)stack.push(p+w)}
  ctx.putImageData(im,0,0);
 }
 $("#photoPrepare")?.addEventListener("click",async()=>{const item=getImage($("#photoSource")?.value);if(!item)return;try{if(photoDims[0]===35&&photoDims[1]===45){photoDims=[Number($("#photoWidth").value)||35,Number($("#photoHeight").value)||45]}if(photoDims.some(x=>x<10||x>100))throw Error("Photo dimensions must be between 10 and 100 mm.");const img=await loadImage(item.file);photoPrepared=cropImage(img,photoDims[0]/photoDims[1]);const pw=mmPx(photoDims[0]),ph=mmPx(photoDims[1]),scaled=document.createElement("canvas");scaled.width=pw;scaled.height=ph;scaled.getContext("2d").drawImage(photoPrepared,0,0,pw,ph);photoPrepared=scaled;const bg=$("#photoBackground").value;if(bg!=="original"){const colour=bg==="white"?"#ffffff":bg==="blue"?"#8db9e8":$("#customBackground").value;replaceEdgeBackground(photoPrepared,colour)}const c=$("#photoCanvas");c.width=Math.min(600,photoPrepared.width);c.height=Math.round(c.width*photoPrepared.height/photoPrepared.width);c.getContext("2d").drawImage(photoPrepared,0,0,c.width,c.height);$("#photoSheetSave").disabled=false;addHistory("PHOTO",item.file.name,"Passport photo crop prepared");showToast("Photo crop ready. Check face position and background.")}catch(e){showToast(e.message)}});
