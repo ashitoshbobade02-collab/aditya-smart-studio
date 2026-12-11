@@ -139,7 +139,20 @@ async function restoreSavedFiles(){if(!$("#settingRemember")?.checked||!window.i
 function historyItems(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]")}catch(e){return[]}}
 function renderHistory(){const list=historyItems();$("#recentList").innerHTML=list.length?list.map((x,i)=>'<article class="file-row"><div class="pdf-thumb"><b>'+escapeHtml(x.kind||"JOB")+'</b><span>LOCAL</span></div><div class="file-info"><strong>'+escapeHtml(x.name)+'</strong><span>'+escapeHtml(x.action)+' · '+escapeHtml(new Date(x.at).toLocaleString())+'</span></div><button class="remove-btn" data-history-remove="'+i+'">×</button></article>').join(""):'<div class="empty-state"><strong>No recent jobs yet</strong><span>Enable history in Settings to save file activity.</span></div>'}
 function addHistory(kind,name,action,fileId){if(!$("#settingRemember")?.checked)return;const list=historyItems();list.unshift({kind,name,action,fileId:fileId||null,at:new Date().toISOString()});localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,60)));renderHistory()}
-function updateModuleFileOptions(){["idSource","idSourceBack","photoSource"].forEach(id=>{const el=$("#"+id);if(!el)return;const old=el.value;const blank=id==="idSourceBack"?'<option value="">Not selected</option>':"";el.innerHTML=blank+queue.filter(x=>!x.isPdf).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.file.name)+'</option>').join("");if([...el.options].some(o=>o.value===old))el.value=old})}
+function updateModuleFileOptions(){
+  const images=queue.filter(item=>!item.isPdf);
+  ["idSource","idSourceBack","photoSource"].forEach(id=>{
+    const el=$("#"+id);if(!el)return;
+    const old=el.value;
+    const isBack=id==="idSourceBack";
+    const placeholder=isBack?'<option value="">Not selected</option>':'<option value="">Select an image</option>';
+    el.innerHTML=placeholder+images.map(item=>'<option value="'+item.id+'">'+escapeHtml(item.file.name)+'</option>').join("");
+    if(images.some(item=>item.id===old))el.value=old;
+    else if(!isBack&&images.length)el.value=images[0].id;
+  });
+  const status=$("#idImportStatus");
+  if(status)status.textContent=images.length?images.length+" image(s) available. Select the front and optional back image.":"No images imported yet. Select ID card images to begin.";
+}
 function getImage(sourceId){const item=queue.find(x=>!x.isPdf&&(!sourceId||x.id===sourceId));if(!item){showToast("Import an image first. PDF crop editing is not supported yet.");return null}return item}
 function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Could not open image"))};img.src=url})}
 function cropImage(img,ratio){const iw=img.naturalWidth,ih=img.naturalHeight;let w=iw,h=ih;if(iw/ih>ratio)w=Math.round(ih*ratio);else h=Math.round(iw/ratio);const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,(iw-w)/2,(ih-h)/2,w,h,0,0,w,h);return c}
@@ -150,7 +163,27 @@ let idPrepared=null,idBackPrepared=null,photoPrepared=null,photoDims=[35,45],sel
 $$('#idPresets .preset').forEach(b=>b.addEventListener("click",()=>{window.selectedIdPreset=b.textContent.trim()}));
 $$('#photoPresets .preset').forEach(b=>b.addEventListener("click",()=>{const t=b.textContent.trim();selectedPhotoSize=t==="Custom size"?"custom":t;photoDims=t==="35 × 45 mm"?[35,45]:t==="35 × 35 mm"?[35,35]:t==="25 × 35 mm"?[25,35]:t==="2 × 2 inches"?[50.8,50.8]:[Number($("#photoWidth")?.value)||35,Number($("#photoHeight")?.value)||45]}));
 const idCardBox=document.querySelector("#view-id .tool-card");
-if(idCardBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Front image<select id="idSource"></select></label><label>Back image (optional)<select id="idSourceBack"><option value="">Not selected</option></select></label><button class="primary-btn" id="idPrepare">Prepare front and back</button><button class="secondary-btn" id="idCardSave" disabled>Download front image</button><button class="secondary-btn" id="idBackSave" disabled>Download back image</button><button class="secondary-btn" id="idA4Save" disabled>Download A4 front/back sheet</button><canvas id="idCanvas" class="output-preview"></canvas><canvas id="idCanvasBack" class="output-preview"></canvas>';idCardBox.append(controls)}
+if(idCardBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<button class="secondary-btn" type="button" id="idImportImages">＋ Select ID card images</button><input id="idFileInput" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden><p class="muted-copy" id="idImportStatus">Choose one or two image files. Imported images will appear in the front/back selectors.</p><label>Front image<select id="idSource"><option value="">Import an image first</option></select></label><label>Back image (optional)<select id="idSourceBack"><option value="">Not selected</option></select></label><button class="primary-btn" id="idPrepare">Prepare front and back</button><button class="secondary-btn" id="idCardSave" disabled>Download front image</button><button class="secondary-btn" id="idBackSave" disabled>Download back image</button><button class="secondary-btn" id="idA4Save" disabled>Download A4 front/back sheet</button><canvas id="idCanvas" class="output-preview"></canvas><canvas id="idCanvasBack" class="output-preview"></canvas>';idCardBox.append(controls)}
+$("#idImportImages")?.addEventListener("click",()=>$("#idFileInput")?.click());
+$("#idFileInput")?.addEventListener("change",event=>{
+  const files=[...event.target.files];
+  if(!files.length)return;
+  const previousIds=new Set(queue.map(item=>item.id));
+  addFiles(files);
+  const addedImages=queue.filter(item=>!item.isPdf&&!previousIds.has(item.id));
+  if(addedImages.length){
+    $("#idSource").value=addedImages[0].id;
+    if(addedImages.length>1)$("#idSourceBack").value=addedImages[1].id;
+    updateModuleFileOptions();
+    $("#idSource").value=addedImages[0].id;
+    if(addedImages.length>1)$("#idSourceBack").value=addedImages[1].id;
+    showToast(addedImages.length+" ID card image(s) ready.");
+  }else if(files.length){
+    const existing=queue.filter(item=>!item.isPdf);
+    if(existing.length)$("#idSource").value=existing[0].id;
+  }
+  event.target.value="";
+});
 const photoBox=document.querySelector("#view-photo .tool-card");
 if(photoBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Source portrait<select id="photoSource"></select></label><label>Custom width (mm)<input id="photoWidth" type="number" min="10" max="100" value="35"></label><label>Custom height (mm)<input id="photoHeight" type="number" min="10" max="100" value="45"></label><button class="primary-btn" id="photoPrepare">Prepare portrait</button><button class="secondary-btn" id="photoSheetSave" disabled>Download print-sheet PDF</button><canvas id="photoCanvas" class="output-preview"></canvas>';photoBox.append(controls)}
 $("#idPrepare")?.addEventListener("click",async()=>{const item=getImage($("#idSource")?.value);if(!item)return;try{const img=await loadImage(item.file);idPrepared=cropImage(img,85.6/54);idBackPrepared=null;if($("#idSourceBack")?.value){const backItem=getImage($("#idSourceBack").value);if(backItem){const backImg=await loadImage(backItem.file);idBackPrepared=cropImage(backImg,85.6/54)}}const c=$("#idCanvas");c.width=idPrepared.width;c.height=idPrepared.height;c.getContext("2d").drawImage(idPrepared,0,0);const backCanvas=$("#idCanvasBack");backCanvas.width=0;backCanvas.height=0;if(idBackPrepared){backCanvas.width=idBackPrepared.width;backCanvas.height=idBackPrepared.height;backCanvas.getContext("2d").drawImage(idBackPrepared,0,0)}$("#idCardSave").disabled=$("#idA4Save").disabled=false;$("#idBackSave").disabled=!idBackPrepared;addHistory("ID",item.file.name,"ID card crop prepared");showToast("ID card crop ready. Review before printing.")}catch(e){showToast(e.message)}});
