@@ -52,7 +52,7 @@ app.innerHTML = `
           <div class="form-grid"><label>Print format<select id="idFormat"><option value="original">Original card size</option><option value="a4">Full-page A4</option><option value="both">Both formats</option></select></label><label>Card sides<select><option>Front and back</option><option>Front only</option><option>Back only</option></select></label></div>
           <button class="secondary-btn" data-go-import>＋ Import ID card files</button>
         </div>
-        <div class="info-banner">Automatic card-edge detection, front/back matching and manual crop correction will be implemented in the ID processing stage.</div>
+        <div class="info-banner">Select an imported image, prepare a standard 85.6 × 54 mm card crop, then export card-size or A4 output.</div>
       </section>
 
       <section class="view" id="view-photo">
@@ -62,17 +62,17 @@ app.innerHTML = `
           <div class="form-grid"><label>Number of copies<input type="number" min="1" max="200" value="8"></label><label>Custom background colour<input type="color" value="#ffffff" id="customBackground"></label></div>
           <button class="secondary-btn" data-go-import>＋ Import portrait photo</button>
         </div>
-        <div class="info-banner">Face positioning, background removal and edge refinement will be added in the photo-processing stage. Check the receiving authority's photo requirements before printing.</div>
+        <div class="info-banner">Prepare a passport photo crop using the selected dimensions and create a 4 × 6 or A4 print sheet. Review the crop before printing. Check the receiving authority's photo requirements before printing.</div>
       </section>
 
       <section class="view" id="view-print">
         <div class="welcome"><div><h2>Prepare your print job</h2><p>Use installed Windows drivers for supported Epson and Brother printers.</p></div></div>
         <div class="tool-card"><h3>Print settings</h3><div class="form-grid"><label>Printer<select id="printerSelect"><option value="">Printer discovery will be connected in the Windows integration stage</option></select></label><label>Paper size<select><option>A4</option><option>A5</option><option>4 × 6 inches</option><option>Custom</option></select></label><label>Colour mode<select><option>Colour</option><option>Black & white</option><option>Grayscale</option></select></label><label>Copies<input type="number" min="1" max="999" value="1"></label><label>Page arrangement<select><option>Automatic A4 arrangement</option><option>One document per page</option></select></label><label>Print scale<select><option>Actual size</option><option>Fit to page</option></select></label></div></div>
-        <div class="info-banner">Printer discovery, driver-specific quality, duplex and DPI options will be connected after the document layout engine is ready.</div>
+        <div class="info-banner">Use the Windows print dialog to choose any installed Epson or Brother printer and its driver-supported settings.</div>
       </section>
 
-      <section class="view" id="view-recent"><div class="welcome"><div><h2>Recent jobs</h2><p>Files imported during the current session.</p></div></div><div id="recentList" class="file-list"><div class="empty-state"><strong>No recent jobs yet</strong><span>Imported files will appear here.</span></div></div></section>
-      <section class="view" id="view-settings"><div class="welcome"><div><h2>Settings</h2><p>Local file handling and workspace preferences.</p></div></div><div class="tool-card"><h3>Customer document privacy</h3><label class="setting-row"><input type="checkbox" checked disabled> Process files locally by default</label><label class="setting-row"><input type="checkbox" checked disabled> Keep original files unchanged</label><label class="setting-row"><input type="checkbox" checked disabled> Do not connect to WhatsApp accounts</label><p class="muted-copy">Temporary-file cleanup controls and printer presets will be configured before production use.</p></div></section>
+      <section class="view" id="view-recent"><div class="welcome"><div><h2>Recent jobs</h2><p>Recent file activity saved locally on this device.</p></div></div><div id="recentList" class="file-list"><div class="empty-state"><strong>No recent jobs yet</strong><span>Imported files will appear here.</span></div></div></section>
+      <section class="view" id="view-settings"><div class="welcome"><div><h2>Settings</h2><p>Local file handling and workspace preferences.</p></div></div><div class="tool-card"><h3>Customer document privacy</h3><label class="setting-row"><input type="checkbox" checked disabled> Process files locally by default</label><label class="setting-row"><input type="checkbox" id="settingOriginal" checked> Keep original files unchanged</label><label class="setting-row"><input type="checkbox" id="settingRemember"> Remember recent file names on this device</label><label class="setting-row"><input type="checkbox" id="settingAutoClear"> Clear history when app closes</label><label class="setting-row"><input type="checkbox" checked disabled> Do not connect to WhatsApp accounts</label><p class="muted-copy">Saved history contains file names and timestamps only, not document contents. Use Clear history to remove saved activity.</p></div></section>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -139,6 +139,41 @@ function addFiles(fileList) {
     added++;
   });
   renderQueue();
+
+const HISTORY_KEY = "aditya-smart-studio-history-v1";
+function historyItems(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]")}catch(e){return[]}}
+function renderHistory(){const list=historyItems();$("#recentList").innerHTML=list.length?list.map((x,i)=>'<article class="file-row"><div class="pdf-thumb"><b>'+escapeHtml(x.kind||"JOB")+'</b><span>LOCAL</span></div><div class="file-info"><strong>'+escapeHtml(x.name)+'</strong><span>'+escapeHtml(x.action)+' · '+escapeHtml(new Date(x.at).toLocaleString())+'</span></div><button class="remove-btn" data-history-remove="'+i+'">×</button></article>').join(""):'<div class="empty-state"><strong>No recent jobs yet</strong><span>Enable history in Settings to save file activity.</span></div>'}
+function addHistory(kind,name,action){if(!$("#settingRemember")?.checked)return;const list=historyItems();list.unshift({kind,name,action,at:new Date().toISOString()});localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,60)));renderHistory()}
+function getImage(){const item=queue.find(x=>!x.isPdf);if(!item){showToast("Import an image first. PDF crop editing is not supported yet.");return null}return item}
+function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Could not open image"))};img.src=url})}
+function cropImage(img,ratio){const iw=img.naturalWidth,ih=img.naturalHeight;let w=iw,h=ih;if(iw/ih>ratio)w=Math.round(ih*ratio);else h=Math.round(iw/ratio);const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,(iw-w)/2,(ih-h)/2,w,h,0,0,w,h);return c}
+function saveCanvas(c,name){c.toBlob(blob=>{if(!blob)return showToast("Could not create output");const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)},"image/png")}
+function mmPx(n){return Math.round(n/25.4*300)}
+function makeSheet(source,wmm,hmm,a4){const W=a4?2480:1800,H=a4?3508:1200,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);const w=mmPx(wmm),h=mmPx(hmm),gap=35,margin=90,cols=Math.max(1,Math.floor((W-2*margin+gap)/(w+gap))),rows=Math.max(1,Math.floor((H-2*margin+gap)/(h+gap)));for(let i=0;i<cols*rows;i++){const px=margin+(i%cols)*(w+gap),py=margin+Math.floor(i/cols)*(h+gap);x.drawImage(source,px,py,w,h);x.strokeStyle="#999";x.strokeRect(px,py,w,h)}return c}
+let idPrepared=null,photoPrepared=null,photoDims=[35,45];
+$('#idPresets .preset').forEach(b=>b.addEventListener("click",()=>{window.selectedIdPreset=b.textContent.trim()}));
+$('#photoPresets .preset').forEach(b=>b.addEventListener("click",()=>{const t=b.textContent.trim();photoDims=t==="35 × 45 mm"?[35,45]:t==="35 × 35 mm"?[35,35]:t==="25 × 35 mm"?[25,35]:t==="2 × 2 inches"?[50.8,50.8]:[Number($("#photoWidth")?.value)||35,Number($("#photoHeight")?.value)||45]}));
+const idCardBox=document.querySelector("#view-id .tool-card");
+if(idCardBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<button class="primary-btn" id="idPrepare">Prepare selected ID image</button><button class="secondary-btn" id="idCardSave" disabled>Download card-size image</button><button class="secondary-btn" id="idA4Save" disabled>Download A4 sheet</button><canvas id="idCanvas" class="output-preview"></canvas>';idCardBox.append(controls)}
+const photoBox=document.querySelector("#view-photo .tool-card");
+if(photoBox){const controls=document.createElement("div");controls.className="module-actions";controls.innerHTML='<label>Custom width (mm)<input id="photoWidth" type="number" min="10" max="100" value="35"></label><label>Custom height (mm)<input id="photoHeight" type="number" min="10" max="100" value="45"></label><button class="primary-btn" id="photoPrepare">Prepare portrait</button><button class="secondary-btn" id="photoSheetSave" disabled>Download print sheet</button><canvas id="photoCanvas" class="output-preview"></canvas>';photoBox.append(controls)}
+$("#idPrepare")?.addEventListener("click",async()=>{const item=getImage();if(!item)return;try{const img=await loadImage(item.file);idPrepared=cropImage(img,85.6/54);const c=$("#idCanvas");c.width=idPrepared.width;c.height=idPrepared.height;c.getContext("2d").drawImage(idPrepared,0,0);$("#idCardSave").disabled=$("#idA4Save").disabled=false;addHistory("ID",item.file.name,"ID card crop prepared");showToast("ID card crop ready. Review before printing.")}catch(e){showToast(e.message)}});
+$("#idCardSave")?.addEventListener("click",()=>{if(!idPrepared)return;const c=document.createElement("canvas");c.width=mmPx(85.6);c.height=mmPx(54);c.getContext("2d").drawImage(idPrepared,0,0,c.width,c.height);saveCanvas(c,"id-card-85x54mm.png")});
+$("#idA4Save")?.addEventListener("click",()=>{if(idPrepared)saveCanvas(makeSheet(idPrepared,85.6,54,true),"id-card-a4-sheet.png")});
+$("#photoPrepare")?.addEventListener("click",async()=>{const item=getImage();if(!item)return;try{if(photoDims[0]===35&&photoDims[1]===45){photoDims=[Number($("#photoWidth").value)||35,Number($("#photoHeight").value)||45]}if(photoDims.some(x=>x<10||x>100))throw Error("Photo dimensions must be between 10 and 100 mm.");const img=await loadImage(item.file);photoPrepared=cropImage(img,photoDims[0]/photoDims[1]);const c=$("#photoCanvas");c.width=Math.min(600,photoPrepared.width);c.height=Math.round(c.width*photoPrepared.height/photoPrepared.width);c.getContext("2d").drawImage(photoPrepared,0,0,c.width,c.height);$("#photoSheetSave").disabled=false;addHistory("PHOTO",item.file.name,"Passport photo crop prepared");showToast("Photo crop ready. Check face position and background.")}catch(e){showToast(e.message)}});
+$("#photoSheetSave")?.addEventListener("click",()=>{if(photoPrepared)saveCanvas(makeSheet(photoPrepared,photoDims[0],photoDims[1],false),"passport-photo-4x6-sheet.png")});
+$("#printPreviewBtn")?.addEventListener("click",()=>{const item=getImage();if(!item)return;const win=window.open("","_blank");if(!win)return showToast("Allow pop-ups for print preview.");win.document.write('<html><head><title>Aditya Smart Studio print</title><style>@page{margin:10mm}body{text-align:center;font-family:Arial}img{max-width:100%;max-height:90vh;object-fit:contain}</style></head><body><img src="'+item.url+'"><script>window.onload=function(){window.print()}<\/script></body></html>');win.document.close();addHistory("PRINT",item.file.name,"Print dialog opened")});
+$("#printSavePreset")?.addEventListener("click",()=>{const selects=$("#view-print select");localStorage.setItem("aditya-smart-studio-printer-preset",JSON.stringify(selects.map(x=>x.value)));showToast("Print options saved on this device.")});
+$("#clearRecentBtn")?.addEventListener("click",()=>{localStorage.removeItem(HISTORY_KEY);renderHistory();showToast("Recent history cleared.")});
+$("#recentList")?.addEventListener("click",e=>{const b=e.target.closest("[data-history-remove]");if(!b)return;const a=historyItems();a.splice(Number(b.dataset.historyRemove),1);localStorage.setItem(HISTORY_KEY,JSON.stringify(a));renderHistory()});
+const prefKey="aditya-smart-studio-prefs-v1";let prefs={remember:false,autoClear:false};try{prefs={...prefs,...JSON.parse(localStorage.getItem(prefKey)||"{}")}}catch(e){}
+if($("#settingRemember"))$("#settingRemember").checked=prefs.remember;
+if($("#settingAutoClear"))$("#settingAutoClear").checked=prefs.autoClear;
+["settingRemember","settingAutoClear","settingOriginal"].forEach(id=>$("#"+id)?.addEventListener("change",()=>{prefs.remember=$("#settingRemember").checked;prefs.autoClear=$("#settingAutoClear").checked;prefs.keepOriginal=$("#settingOriginal").checked;localStorage.setItem(prefKey,JSON.stringify(prefs))}));
+$("#clearLocalData")?.addEventListener("click",()=>{localStorage.removeItem(HISTORY_KEY);localStorage.removeItem("aditya-smart-studio-printer-preset");renderHistory();showToast("Local history and printer preset cleared.")});
+renderHistory();
+window.addEventListener("beforeunload",()=>{if(prefs.autoClear)localStorage.removeItem(HISTORY_KEY)});
+
   if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
   if (rejected) showToast(`${rejected} unsupported file(s) skipped. Use JPG, PNG, WEBP or PDF.`);
   if (accepted.length && !added && !rejected) showToast("These files are already in the import queue.");
