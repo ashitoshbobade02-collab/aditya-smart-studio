@@ -179,6 +179,8 @@ if($("#settingAutoClear"))$("#settingAutoClear").checked=prefs.autoClear;
 ["settingRemember","settingAutoClear","settingOriginal"].forEach(id=>$("#"+id)?.addEventListener("change",()=>{prefs.remember=$("#settingRemember").checked;prefs.autoClear=$("#settingAutoClear").checked;prefs.keepOriginal=$("#settingOriginal").checked;localStorage.setItem(prefKey,JSON.stringify(prefs))}));
 $("#clearLocalData")?.addEventListener("click",async()=>{localStorage.removeItem(HISTORY_KEY);localStorage.removeItem("aditya-smart-studio-printer-preset");await clearLocalFiles();renderHistory();showToast("Local history, saved files and printer preset cleared.")});
 renderHistory();
+updateModuleFileOptions();
+restoreSavedFiles();
 window.addEventListener("beforeunload",()=>{if(prefs.autoClear){localStorage.removeItem(HISTORY_KEY);indexedDB.deleteDatabase(FILE_DB_NAME)}});
 
   if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
