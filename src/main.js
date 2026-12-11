@@ -239,7 +239,7 @@ $("#fileList").addEventListener("click", event => {
     renderQueue();
   }
 });
-$("#continueBtn").addEventListener("click", () => showToast("Files imported. Document detection and crop editing are the next implementation stage."));
+$("#continueBtn").addEventListener("click", () => { const first=$("#fileList [data-preview]"); if(first) first.click(); });
 $("#helpBtn").addEventListener("click", () => showToast("Download customer attachments from WhatsApp, then import them here."));
 $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => openView(button.dataset.view)));
 $$("[data-go-import]").forEach(button => button.addEventListener("click", () => {
