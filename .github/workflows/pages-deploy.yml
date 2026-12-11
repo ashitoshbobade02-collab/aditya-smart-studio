@@ -1,3 +1,4 @@
+# Fresh deployment trigger after enabling GitHub Actions as the Pages source.
 name: Deploy GitHub Pages
 
 on:
