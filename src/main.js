@@ -120,6 +120,7 @@ function renderQueue() {
     return `<article class="file-row"><button class="file-preview-button" data-preview="${item.url}" data-pdf="${item.isPdf}" title="Preview document">${preview}</button><div class="file-info"><strong title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</strong><span>${item.isPdf ? "PDF document" : "Image file"} · ${formatSize(item.file.size)}</span></div><button class="secondary-btn edit-file-btn" data-preview="${item.url}" data-pdf="${item.isPdf}">Preview / Edit</button><span class="ready-tag">Imported</span><button class="remove-btn" data-remove="${item.id}" aria-label="Remove file">×</button></article>`;
   }).join("") : '<div class="empty-state"><div class="empty-icon">▤</div><strong>Your documents will appear here</strong><span>Add one file or multiple files to get started.</span></div>';
   $("#fileList").innerHTML = markup;
+  if (typeof updateModuleFileOptions === "function") updateModuleFileOptions();
   $("#recentList").innerHTML = count ? markup : '<div class="empty-state"><strong>No recent jobs yet</strong><span>Imported files will appear here.</span></div>';
 }
 
