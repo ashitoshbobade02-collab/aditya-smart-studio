@@ -17,10 +17,14 @@ function drawSelection() {
   const box = $("#smartCropBox");
   if (!crop || !image) { box.style.display = "none"; return; }
   box.style.display = "block";
-  box.style.left = (crop.x / image.width * 100) + "%";
-  box.style.top = (crop.y / image.height * 100) + "%";
-  box.style.width = (crop.width / image.width * 100) + "%";
-  box.style.height = (crop.height / image.height * 100) + "%";
+  const stageRect = $("#smartPreviewStage").getBoundingClientRect();
+  const canvasRect = $("#smartPreviewCanvas").getBoundingClientRect();
+  const scaleX = canvasRect.width / image.width;
+  const scaleY = canvasRect.height / image.height;
+  box.style.left = (canvasRect.left - stageRect.left + crop.x * scaleX) + "px";
+  box.style.top = (canvasRect.top - stageRect.top + crop.y * scaleY) + "px";
+  box.style.width = (crop.width * scaleX) + "px";
+  box.style.height = (crop.height * scaleY) + "px";
 }
 
 function fitCanvas(source) {
