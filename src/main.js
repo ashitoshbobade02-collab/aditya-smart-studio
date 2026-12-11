@@ -136,16 +136,24 @@ function addFiles(fileList) {
   accepted.forEach(file => {
     const duplicate = queue.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified);
     if (duplicate) return;
-    queue.push({ file, url: URL.createObjectURL(file), isPdf: file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), id: crypto.randomUUID() });
-    if (typeof addHistory === "function") addHistory("IMPORT", file.name, "Imported to workspace");
+    const id = crypto.randomUUID();
+    queue.push({ file, url: URL.createObjectURL(file), isPdf: file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), id });
+    if (typeof persistLocalFile === "function") persistLocalFile(id, file).catch(error => console.warn("Local file could not be saved", error));
+    if (typeof addHistory === "function") addHistory("IMPORT", file.name, "Imported to workspace", id);
     added++;
   });
   renderQueue();
 
 const HISTORY_KEY = "aditya-smart-studio-history-v1";
+const FILE_DB_NAME = "aditya-smart-studio-local-files";
+function openFileDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(FILE_DB_NAME,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("files"))request.result.createObjectStore("files",{keyPath:"id"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+async function persistLocalFile(id,file){if(!$("#settingRemember")?.checked)return;const db=await openFileDb();await new Promise((resolve,reject)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").put({id,name:file.name,type:file.type,size:file.size,lastModified:file.lastModified,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}
+async function deleteLocalFile(id){try{const db=await openFileDb();await new Promise((resolve,reject)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){console.warn("Could not delete local file",e)}}
+async function clearLocalFiles(){try{const db=await openFileDb();await new Promise((resolve,reject)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){console.warn("Could not clear local files",e)}}
+async function restoreSavedFiles(){if(!$("#settingRemember")?.checked||!window.indexedDB)return;try{const db=await openFileDb();const items=await new Promise((resolve,reject)=>{const tx=db.transaction("files","readonly"),req=tx.objectStore("files").getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});db.close();items.forEach(item=>{if(queue.some(q=>q.id===item.id))return;const file=new File([item.blob],item.name,{type:item.type,lastModified:item.lastModified});queue.push({file,url:URL.createObjectURL(file),isPdf:item.type==="application/pdf"||item.name.toLowerCase().endsWith(".pdf"),id:item.id})});renderQueue();if(items.length)showToast(items.length+" saved file(s) restored from this device.")}catch(e){console.warn("Could not restore local files",e)}}
 function historyItems(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]")}catch(e){return[]}}
 function renderHistory(){const list=historyItems();$("#recentList").innerHTML=list.length?list.map((x,i)=>'<article class="file-row"><div class="pdf-thumb"><b>'+escapeHtml(x.kind||"JOB")+'</b><span>LOCAL</span></div><div class="file-info"><strong>'+escapeHtml(x.name)+'</strong><span>'+escapeHtml(x.action)+' · '+escapeHtml(new Date(x.at).toLocaleString())+'</span></div><button class="remove-btn" data-history-remove="'+i+'">×</button></article>').join(""):'<div class="empty-state"><strong>No recent jobs yet</strong><span>Enable history in Settings to save file activity.</span></div>'}
-function addHistory(kind,name,action){if(!$("#settingRemember")?.checked)return;const list=historyItems();list.unshift({kind,name,action,at:new Date().toISOString()});localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,60)));renderHistory()}
+function addHistory(kind,name,action,fileId){if(!$("#settingRemember")?.checked)return;const list=historyItems();list.unshift({kind,name,action,fileId:fileId||null,at:new Date().toISOString()});localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,60)));renderHistory()}
 function updateModuleFileOptions(){["idSource","idSourceBack","photoSource"].forEach(id=>{const el=$("#"+id);if(!el)return;const old=el.value;const blank=id==="idSourceBack"?'<option value="">Not selected</option>':"";el.innerHTML=blank+queue.filter(x=>!x.isPdf).map(x=>'<option value="'+x.id+'">'+escapeHtml(x.file.name)+'</option>').join("");if([...el.options].some(o=>o.value===old))el.value=old})}
 function getImage(sourceId){const item=queue.find(x=>!x.isPdf&&(!sourceId||x.id===sourceId));if(!item){showToast("Import an image first. PDF crop editing is not supported yet.");return null}return item}
 function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Could not open image"))};img.src=url})}
@@ -184,7 +192,7 @@ const prefKey="aditya-smart-studio-prefs-v1";let prefs={remember:false,autoClear
 if($("#settingRemember"))$("#settingRemember").checked=prefs.remember;
 if($("#settingAutoClear"))$("#settingAutoClear").checked=prefs.autoClear;
 ["settingRemember","settingAutoClear","settingOriginal"].forEach(id=>$("#"+id)?.addEventListener("change",()=>{prefs.remember=$("#settingRemember").checked;prefs.autoClear=$("#settingAutoClear").checked;prefs.keepOriginal=$("#settingOriginal").checked;localStorage.setItem(prefKey,JSON.stringify(prefs))}));
-$("#clearLocalData")?.addEventListener("click",()=>{localStorage.removeItem(HISTORY_KEY);localStorage.removeItem("aditya-smart-studio-printer-preset");renderHistory();showToast("Local history and printer preset cleared.")});
+$("#clearLocalData")?.addEventListener("click",async()=>{localStorage.removeItem(HISTORY_KEY);localStorage.removeItem("aditya-smart-studio-printer-preset");await clearLocalFiles();renderHistory();showToast("Local history, saved files and printer preset cleared.")});
 renderHistory();
 window.addEventListener("beforeunload",()=>{if(prefs.autoClear)localStorage.removeItem(HISTORY_KEY)});
 
@@ -221,6 +229,7 @@ $("#fileList").addEventListener("click", event => {
   const index = queue.findIndex(item => item.id === button.dataset.remove);
   if (index >= 0) {
     URL.revokeObjectURL(queue[index].url);
+    deleteLocalFile(queue[index].id);
     queue.splice(index, 1);
     renderQueue();
   }
