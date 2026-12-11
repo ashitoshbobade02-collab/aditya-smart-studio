@@ -1,6 +1,7 @@
 import "./style.css";
 import "./smart-xerox.js";
 import { invoke } from "@tauri-apps/api/core";
+import { jsPDF } from "jspdf";
 
 const app = document.querySelector("#app");
 
@@ -44,7 +45,7 @@ app.innerHTML = `
           <div class="section-heading"><div><h2>Import queue</h2><p id="queueSummary">No documents added yet</p></div><div class="queue-actions"><button id="clearBtn" class="text-btn" disabled>Clear all</button><button id="addMoreBtn" class="secondary-btn">＋ Add files</button></div></div>
           <div id="fileList" class="file-list"><div class="empty-state"><div class="empty-icon">▤</div><strong>Your documents will appear here</strong><span>Add one file or multiple files to get started.</span></div></div>
         </section>
-        <div class="bottom-bar"><div class="privacy-foot"><span>●</span> Originals are not modified.</div><button id="continueBtn" class="primary-btn" disabled>Continue to preparation <span>→</span></button></div>
+        <div class="bottom-bar"><div class="privacy-foot"><span>●</span> Originals are not modified.</div><div class="module-actions"><button id="continueBtn" class="secondary-btn" disabled>Continue to preparation</button><button id="batchPdfBtn" class="primary-btn" disabled>Create A4 batch PDF</button></div></div>
       </section>
 
       <section class="view" id="view-id">
@@ -116,6 +117,7 @@ function renderQueue() {
   $("#queueSummary").textContent = count ? `${count} document${count === 1 ? "" : "s"} ready to review` : "No documents added yet";
   $("#clearBtn").disabled = !count;
   $("#continueBtn").disabled = !count;
+  if ($("#batchPdfBtn")) $("#batchPdfBtn").disabled = !count;
   const markup = count ? queue.map(item => {
     const preview = item.isPdf ? '<div class="pdf-thumb"><b>PDF</b><span>DOCUMENT</span></div>' : `<img class="file-thumb" src="${item.url}" alt="Document preview">`;
     return `<article class="file-row"><button class="file-preview-button" data-preview="${item.url}" data-pdf="${item.isPdf}" title="Preview document">${preview}</button><div class="file-info"><strong title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</strong><span>${item.isPdf ? "PDF document" : "Image file"} · ${formatSize(item.file.size)}</span></div><button class="secondary-btn edit-file-btn" data-preview="${item.url}" data-pdf="${item.isPdf}">Preview / Edit</button><span class="ready-tag">Imported</span><button class="remove-btn" data-remove="${item.id}" aria-label="Remove file">×</button></article>`;
