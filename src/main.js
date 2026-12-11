@@ -191,11 +191,6 @@ updateModuleFileOptions();
 restoreSavedFiles();
 window.addEventListener("beforeunload",()=>{if(prefs.autoClear){localStorage.removeItem(HISTORY_KEY);indexedDB.deleteDatabase(FILE_DB_NAME)}});
 
-  if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
-  if (rejected) showToast(`${rejected} unsupported file(s) skipped. Use JPG, PNG, WEBP or PDF.`);
-  if (accepted.length && !added && !rejected) showToast("These files are already in the import queue.");
-
-
 $("#batchPdfBtn")?.addEventListener("click",async()=>{
  if(!queue.length){showToast("Import documents first.");return}
  try{
@@ -268,8 +263,9 @@ function addFiles(fileList) {
     added++;
   });
   renderQueue();
-
-
+  if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
+  if (rejected) showToast(`${rejected} unsupported file(s) skipped. Use JPG, PNG, WEBP or PDF.`);
+  if (accepted.length && !added && !rejected) showToast("These files are already in the import queue.");
 }
 
 function browseFiles() { input.click(); }
