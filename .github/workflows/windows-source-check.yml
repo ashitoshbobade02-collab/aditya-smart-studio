@@ -1,0 +1,31 @@
+name: Windows Desktop Source Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - "vite.config.js"
+      - ".github/workflows/windows-source-check.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-source-check:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Build frontend
+        run: npm run build
+      - name: Check Tauri Rust application
+        run: cargo check --manifest-path src-tauri/Cargo.toml
