@@ -3,7 +3,7 @@ import "./style.css";
 const modal = document.createElement("div");
 modal.className = "smart-preview-modal";
 modal.id = "smartPreviewModal";
-modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartResetCrop">Reset crop</button><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button></footer></section>';
+modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartResetCrop">Reset crop</button><label class="xerox-adjust">Brightness <input id="xeroxBrightness" type="range" min="50" max="150" value="100"></label><label class="xerox-adjust">Contrast <input id="xeroxContrast" type="range" min="50" max="150" value="100"></label><label class="xerox-check"><input id="xeroxGrayscale" type="checkbox"> Black &amp; white</label><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><div class="smart-export-actions"><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button><button type="button" id="smartDownloadA4" disabled>Download A4 page</button></div></footer></section>';
 document.body.appendChild(modal);
 
 const $ = (selector) => modal.querySelector(selector);
@@ -45,122 +45,27 @@ function makeWorkingCanvas(source) {
   return result;
 }
 
+function getImageFilter() {
+  const brightness = Number($("#xeroxBrightness")?.value || 100);
+  const contrast = Number($("#xeroxContrast")?.value || 100);
+  const grayscale = $("#xeroxGrayscale")?.checked ? "grayscale(1) " : "";
+  return `${grayscale}brightness(${brightness}%) contrast(${contrast}%)`;
+}
+
 function renderPreview() {
   const canvas = $("#smartPreviewCanvas");
   const scale = Math.min(1, 2200 / Math.max(workingCanvas.width, workingCanvas.height));
   canvas.width = Math.max(1, Math.round(workingCanvas.width * scale));
   canvas.height = Math.max(1, Math.round(workingCanvas.height * scale));
-  canvas.getContext("2d", { alpha: false }).drawImage(workingCanvas, 0, 0, canvas.width, canvas.height);
+  const previewContext = canvas.getContext("2d", { alpha: false });
+  previewContext.filter = getImageFilter();
+  previewContext.drawImage(workingCanvas, 0, 0, canvas.width, canvas.height);
+  previewContext.filter = "none";
   previewImage = { width: canvas.width, height: canvas.height };
   crop = { x: 0, y: 0, width: canvas.width, height: canvas.height };
   drawSelection();
-  $("#smartDownloadCrop").disabled = false;
-}
-
-function closePreview() {
-  modal.classList.remove("open");
-  $("#smartPdfFrame").src = "about:blank";
-  previewImage = null;
-  workingCanvas = null;
-  crop = null;
-  drag = null;
-}
-
-function openPreview(url, name, isPdf) {
-  currentName = name || "document";
-  currentIsPdf = isPdf;
-  $("#smartPreviewName").textContent = currentName;
-  $("#smartPreviewStatus").textContent = "Your original file will not be changed.";
-  $("#smartDownloadCrop").disabled = true;
-  $("#smartPdfFrame").style.display = isPdf ? "block" : "none";
-  $("#smartPreviewCanvas").style.display = isPdf ? "none" : "block";
-  $("#smartCropBox").style.display = "none";
-  $("#smartPreviewHelp").textContent = isPdf ? "PDF preview. Use your browser controls to view pages or download the original." : "Drag over the image to select the area you want to keep.";
-  modal.classList.add("open");
-
-  if (isPdf) {
-    $("#smartPdfFrame").src = url + "#toolbar=1&navpanes=1";
-    return;
-  }
-
-  const source = new Image();
-  source.onload = () => {
-    try {
-      workingCanvas = makeWorkingCanvas(source);
-      renderPreview();
-    } catch (error) {
-      $("#smartPreviewStatus").textContent = "This image is too large for the browser to prepare. Try a smaller image.";
-      console.error("Smart Xerox image preparation failed:", error);
-    }
-  };
-  source.onerror = () => { $("#smartPreviewStatus").textContent = "This image could not be previewed."; };
-  source.src = url;
-}
-
-function rotate(degrees) {
-  if (!previewImage || !workingCanvas || currentIsPdf) return;
-
-  const rotateCanvas = (source) => {
-    const result = document.createElement("canvas");
-    result.width = source.height;
-    result.height = source.width;
-    const ctx = result.getContext("2d", { alpha: false });
-    ctx.translate(result.width / 2, result.height / 2);
-    ctx.rotate(degrees * Math.PI / 180);
-    ctx.drawImage(source, -source.width / 2, -source.height / 2);
-    return result;
-  };
-
-  workingCanvas = rotateCanvas(workingCanvas);
-  renderPreview();
-}
-
-function resetCrop() {
-  if (!previewImage) return;
-  crop = { x: 0, y: 0, width: previewImage.width, height: previewImage.height };
-  drawSelection();
-}
-
-$("#smartPreviewClose").addEventListener("click", closePreview);
-modal.addEventListener("click", event => { if (event.target === modal) closePreview(); });
-$("#smartRotateLeft").addEventListener("click", () => rotate(-90));
-$("#smartRotateRight").addEventListener("click", () => rotate(90));
-$("#smartResetCrop").addEventListener("click", resetCrop);
-
-const canvas = $("#smartPreviewCanvas");
-canvas.addEventListener("pointerdown", event => {
-  if (!previewImage) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * canvas.width / rect.width));
-  const y = Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * canvas.height / rect.height));
-  drag = { x, y };
-  crop = { x, y, width: 0, height: 0 };
-  canvas.setPointerCapture(event.pointerId);
-  drawSelection();
-});
-canvas.addEventListener("pointermove", event => {
-  if (!drag || !previewImage) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * canvas.width / rect.width));
-  const y = Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * canvas.height / rect.height));
-  crop = { x: Math.min(drag.x, x), y: Math.min(drag.y, y), width: Math.abs(x - drag.x), height: Math.abs(y - drag.y) };
-  drawSelection();
-});
-canvas.addEventListener("pointerup", () => {
-  if (!drag) return;
-  if (crop && (crop.width < 5 || crop.height < 5)) resetCrop();
-  drag = null;
-  drawSelection();
-});
-canvas.addEventListener("pointercancel", () => {
-  drag = null;
-  if (crop && (crop.width < 5 || crop.height < 5)) resetCrop();
-  drawSelection();
-});
-
-$("#smartDownloadCrop").addEventListener("click", () => {
-  if (!workingCanvas || !previewImage || !crop || currentIsPdf || crop.width < 2 || crop.height < 2) return;
-
+  function createCroppedCanvas() {
+  if (!workingCanvas || !previewImage || !crop || currentIsPdf || crop.width < 2 || crop.height < 2) return null;
   const scaleX = workingCanvas.width / previewImage.width;
   const scaleY = workingCanvas.height / previewImage.height;
   const sx = Math.max(0, Math.floor(crop.x * scaleX));
@@ -170,21 +75,51 @@ $("#smartDownloadCrop").addEventListener("click", () => {
   const output = document.createElement("canvas");
   output.width = sw;
   output.height = sh;
-  output.getContext("2d", { alpha: false }).drawImage(workingCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  const context = output.getContext("2d", { alpha: false });
+  context.filter = getImageFilter();
+  context.drawImage(workingCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  context.filter = "none";
+  return output;
+}
 
-  output.toBlob(blob => {
+function downloadCanvas(canvasToDownload, suffix) {
+  canvasToDownload.toBlob(blob => {
     if (!blob) {
-      $("#smartPreviewStatus").textContent = "Could not create the cropped image. Please try again.";
+      $("#smartPreviewStatus").textContent = "Could not create the output image. Please try again.";
       return;
     }
     const link = document.createElement("a");
     const downloadUrl = URL.createObjectURL(blob);
     link.href = downloadUrl;
-    link.download = currentName.replace(/\.[^.]+$/, "") + "-cropped.png";
+    link.download = currentName.replace(/\\.[^.]+$/, "") + suffix + ".png";
     link.click();
-    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-    $("#smartPreviewStatus").textContent = "High-resolution cropped copy downloaded. Original file remains unchanged.";
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1500);
+    $("#smartPreviewStatus").textContent = "Prepared copy downloaded. Your original file remains unchanged.";
   }, "image/png");
+}
+
+$("#smartDownloadCrop").addEventListener("click", () => {
+  const output = createCroppedCanvas();
+  if (output) downloadCanvas(output, "-prepared");
+});
+
+$("#smartDownloadA4").addEventListener("click", () => {
+  const cropped = createCroppedCanvas();
+  if (!cropped) return;
+  const page = document.createElement("canvas");
+  page.width = 2480;
+  page.height = 3508;
+  const context = page.getContext("2d", { alpha: false });
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, page.width, page.height);
+  const margin = 118;
+  const scale = Math.min((page.width - margin * 2) / cropped.width, (page.height - margin * 2) / cropped.height);
+  const width = Math.max(1, Math.round(cropped.width * scale));
+  const height = Math.max(1, Math.round(cropped.height * scale));
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(cropped, (page.width - width) / 2, (page.height - height) / 2, width, height);
+  downloadCanvas(page, "-A4");
 });
 
 window.addEventListener("resize", drawSelection);
