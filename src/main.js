@@ -124,26 +124,6 @@ function renderQueue() {
   if (typeof updateModuleFileOptions === "function") updateModuleFileOptions();
 }
 
-function addFiles(fileList) {
-  const files = [...fileList];
-  const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
-  const accepted = files.filter(file => {
-    const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] || "";
-    return allowedExtensions.has(extension);
-  });
-  const rejected = files.length - accepted.length;
-  let added = 0;
-  accepted.forEach(file => {
-    const duplicate = queue.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified);
-    if (duplicate) return;
-    const id = crypto.randomUUID();
-    queue.push({ file, url: URL.createObjectURL(file), isPdf: file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), id });
-    if (typeof persistLocalFile === "function") persistLocalFile(id, file).catch(error => console.warn("Local file could not be saved", error));
-    if (typeof addHistory === "function") addHistory("IMPORT", file.name, "Imported to workspace", id);
-    added++;
-  });
-  renderQueue();
-
 const HISTORY_KEY = "aditya-smart-studio-history-v1";
 const FILE_DB_NAME = "aditya-smart-studio-local-files";
 function openFileDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(FILE_DB_NAME,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("files"))request.result.createObjectStore("files",{keyPath:"id"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
@@ -199,6 +179,28 @@ window.addEventListener("beforeunload",()=>{if(prefs.autoClear)localStorage.remo
   if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
   if (rejected) showToast(`${rejected} unsupported file(s) skipped. Use JPG, PNG, WEBP or PDF.`);
   if (accepted.length && !added && !rejected) showToast("These files are already in the import queue.");
+
+function addFiles(fileList) {
+  const files = [...fileList];
+  const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
+  const accepted = files.filter(file => {
+    const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] || "";
+    return allowedExtensions.has(extension);
+  });
+  const rejected = files.length - accepted.length;
+  let added = 0;
+  accepted.forEach(file => {
+    const duplicate = queue.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified);
+    if (duplicate) return;
+    const id = crypto.randomUUID();
+    queue.push({ file, url: URL.createObjectURL(file), isPdf: file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), id });
+    if (typeof persistLocalFile === "function") persistLocalFile(id, file).catch(error => console.warn("Local file could not be saved", error));
+    if (typeof addHistory === "function") addHistory("IMPORT", file.name, "Imported to workspace", id);
+    added++;
+  });
+  renderQueue();
+
+
 }
 
 function browseFiles() { input.click(); }
