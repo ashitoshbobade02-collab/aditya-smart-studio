@@ -20,7 +20,7 @@ fn make_placeholder_icon() -> Vec<u8> {
         }
     }
 
-    let image_size = pixels.len() + size * 4;
+    let image_size = pixels.len() + size * 8;
     let resource_size = 40 + image_size;
     let mut ico = Vec::with_capacity(22 + resource_size);
     ico.extend_from_slice(&[0, 0, 1, 0, 1, 0]);
@@ -36,7 +36,7 @@ fn make_placeholder_icon() -> Vec<u8> {
     ico.extend_from_slice(&(pixels.len() as u32).to_le_bytes());
     ico.extend_from_slice(&[0u8; 16]);
     ico.extend_from_slice(&pixels);
-    ico.extend_from_slice(&vec![0u8; size * 4]);
+    ico.extend_from_slice(&vec![0u8; size * 8]);
     ico
 }
 
