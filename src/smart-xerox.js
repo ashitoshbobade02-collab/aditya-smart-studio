@@ -1,9 +1,12 @@
 import "./style.css";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const modal = document.createElement("div");
 modal.className = "smart-preview-modal";
 modal.id = "smartPreviewModal";
-modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartAutoCrop">Auto detect document</button><button type="button" id="smartResetCrop">Reset crop</button><label class="xerox-adjust">Brightness <input id="xeroxBrightness" type="range" min="50" max="150" value="100"></label><label class="xerox-adjust">Contrast <input id="xeroxContrast" type="range" min="50" max="150" value="100"></label><label class="xerox-check"><input id="xeroxGrayscale" type="checkbox"> Black &amp; white</label><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><div class="smart-export-actions"><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button><button type="button" id="smartDownloadA4" disabled>Download A4 page</button></div></footer></section>';
+modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartPdfPrev" hidden>Previous PDF page</button><span id="smartPdfPageLabel" hidden></span><button type="button" id="smartPdfNext" hidden>Next PDF page</button><button type="button" id="smartAutoCrop">Auto detect document</button><button type="button" id="smartResetCrop">Reset crop</button><label class="xerox-adjust">Brightness <input id="xeroxBrightness" type="range" min="50" max="150" value="100"></label><label class="xerox-adjust">Contrast <input id="xeroxContrast" type="range" min="50" max="150" value="100"></label><label class="xerox-check"><input id="xeroxGrayscale" type="checkbox"> Black &amp; white</label><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><div class="smart-export-actions"><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button><button type="button" id="smartDownloadA4" disabled>Download A4 page</button></div></footer></section>';
 document.body.appendChild(modal);
 
 const $ = selector => modal.querySelector(selector);
@@ -13,6 +16,8 @@ let crop = null;
 let drag = null;
 let currentName = "document";
 let currentIsPdf = false;
+let pdfDocument = null;
+let pdfPageNumber = 1;
 
 function getImageFilter() {
   const brightness = Number($("#xeroxBrightness").value || 100);
@@ -69,11 +74,37 @@ function renderPreview(preserveCrop = false) {
   $("#smartDownloadA4").disabled = false;
 }
 
+async function loadPdfPage(pageNumber) {
+  if (!pdfDocument) return;
+  try {
+    const page = await pdfDocument.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 2 });
+    const pageCanvas = document.createElement("canvas");
+    pageCanvas.width = Math.ceil(viewport.width);
+    pageCanvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: pageCanvas.getContext("2d", { alpha: false }), viewport }).promise;
+    pdfPageNumber = pageNumber;
+    workingCanvas = pageCanvas;
+    currentIsPdf = false;
+    $("#smartPdfPageLabel").textContent = "Page " + pageNumber + " of " + pdfDocument.numPages;
+    $("#smartPdfPrev").disabled = pageNumber <= 1;
+    $("#smartPdfNext").disabled = pageNumber >= pdfDocument.numPages;
+    renderPreview();
+    $("#smartPreviewStatus").textContent = "PDF page rendered locally. Crop and export this page; the original PDF remains unchanged.";
+  } catch (error) {
+    $("#smartPreviewStatus").textContent = "Could not render this PDF page: " + error.message;
+  }
+}
+
 function closePreview() {
   modal.classList.remove("open");
   $("#smartPdfFrame").src = "about:blank";
   previewImage = null;
   workingCanvas = null;
+  pdfDocument = null;
+  $("#smartPdfPrev").hidden = true;
+  $("#smartPdfNext").hidden = true;
+  $("#smartPdfPageLabel").hidden = true;
   crop = null;
   drag = null;
 }
@@ -85,8 +116,11 @@ function openPreview(url, name, isPdf) {
   $("#smartPreviewStatus").textContent = "Your original file will not be changed.";
   $("#smartDownloadCrop").disabled = true;
   $("#smartDownloadA4").disabled = true;
-  $("#smartPdfFrame").style.display = isPdf ? "block" : "none";
-  $("#smartPreviewCanvas").style.display = isPdf ? "none" : "block";
+  $("#smartPdfFrame").style.display = "none";
+  $("#smartPreviewCanvas").style.display = "block";
+  $("#smartPdfPrev").hidden = !isPdf;
+  $("#smartPdfNext").hidden = !isPdf;
+  $("#smartPdfPageLabel").hidden = !isPdf;
   $("#smartCropBox").style.display = "none";
   $("#smartPreviewHelp").textContent = isPdf ? "PDF preview. Use your browser controls to view pages or download the original." : "Drag over the image to select the area you want to keep.";
   $("#xeroxBrightness").value = "100";
@@ -95,7 +129,13 @@ function openPreview(url, name, isPdf) {
   modal.classList.add("open");
 
   if (isPdf) {
-    $("#smartPdfFrame").src = url + "#toolbar=1&navpanes=1";
+    $("#smartPreviewStatus").textContent = "Loading PDF pages locally...";
+    pdfjsLib.getDocument({ url }).promise.then(document => {
+      pdfDocument = document;
+      loadPdfPage(1);
+    }).catch(error => {
+      $("#smartPreviewStatus").textContent = "PDF could not be opened: " + error.message;
+    });
     return;
   }
 
@@ -209,6 +249,8 @@ $("#smartRotateLeft").addEventListener("click", () => rotate(-90));
 $("#smartRotateRight").addEventListener("click", () => rotate(90));
 $("#smartResetCrop").addEventListener("click", resetCrop);
 $("#smartAutoCrop").addEventListener("click", autoDetectDocument);
+$("#smartPdfPrev").addEventListener("click", () => { if (pdfDocument && pdfPageNumber > 1) loadPdfPage(pdfPageNumber - 1); });
+$("#smartPdfNext").addEventListener("click", () => { if (pdfDocument && pdfPageNumber < pdfDocument.numPages) loadPdfPage(pdfPageNumber + 1); });
 ["xeroxBrightness", "xeroxContrast", "xeroxGrayscale"].forEach(id => {
   $("#" + id).addEventListener("input", () => renderPreview(true));
   $("#" + id).addEventListener("change", () => renderPreview(true));
