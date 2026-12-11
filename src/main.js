@@ -124,7 +124,11 @@ function renderQueue() {
 
 function addFiles(fileList) {
   const files = [...fileList];
-  const accepted = files.filter(file => file.type.startsWith("image/") || file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+  const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
+  const accepted = files.filter(file => {
+    const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] || "";
+    return allowedExtensions.has(extension);
+  });
   const rejected = files.length - accepted.length;
   let added = 0;
   accepted.forEach(file => {
