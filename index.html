@@ -5,9 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111827" />
     <title>Aditya Smart Studio</title>
+    <style>
+      html,body{margin:0;min-height:100%;font-family:Segoe UI,Arial,sans-serif}
+      #startup-status{padding:24px;color:#344258;font-size:14px}
+      #startup-error{display:none;margin:24px;padding:18px;border:1px solid #e5a09b;border-radius:10px;background:#fff4f2;color:#762e28;white-space:pre-wrap;overflow-wrap:anywhere}
+    </style>
+    <script>
+      window.addEventListener("error", function(event) {
+        var box = document.getElementById("startup-error");
+        if (!box) return;
+        box.style.display = "block";
+        box.textContent = "Application startup error:\n" + (event.message || "Unable to load application script") +
+          (event.filename ? "\nFile: " + event.filename : "") +
+          (event.lineno ? "\nLine: " + event.lineno : "");
+      });
+      window.addEventListener("unhandledrejection", function(event) {
+        var box = document.getElementById("startup-error");
+        if (!box) return;
+        box.style.display = "block";
+        box.textContent = "Application startup error:\n" + String(event.reason);
+      });
+    </script>
   </head>
   <body>
+    <div id="startup-status">Loading Aditya Smart Studio...</div>
+    <div id="startup-error"></div>
     <div id="app"></div>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="/src/main.js"></script>
+    <script>
+      window.setTimeout(function() {
+        var status = document.getElementById("startup-status");
+        var app = document.getElementById("app");
+        if (status && app && !app.firstElementChild) {
+          status.textContent = "The application script did not start. Please share the error shown below.";
+        } else if (status) {
+          status.remove();
+        }
+      }, 4000);
+    </script>
   </body>
 </html>
