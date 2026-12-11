@@ -122,3 +122,14 @@ h1{font:800 24px Manrope;letter-spacing:-.7px;margin-top:5px;color:#182437}
 #smartDownloadCrop{border:0;border-radius:8px;background:#e65349;color:#fff;font-size:10px;font-weight:700;padding:10px 14px}
 #smartDownloadCrop:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:650px){.smart-preview-modal{padding:7px}.smart-preview-panel{padding:13px}.smart-preview-tools span{margin-left:0}.smart-preview-panel>footer{align-items:flex-start;flex-direction:column}.edit-file-btn{font-size:9px}}
+
+
+/* Smart Xerox adjustment and A4 export controls */
+.xerox-adjust{display:flex;align-items:center;gap:7px;font-size:10px;color:#59677a;white-space:nowrap}
+.xerox-adjust input{width:88px;accent-color:#e65349}
+.xerox-check{display:flex;align-items:center;gap:6px;font-size:10px;color:#59677a;white-space:nowrap}
+.xerox-check input{accent-color:#e65349}
+.smart-export-actions{display:flex;gap:8px;flex-wrap:wrap}
+#smartDownloadA4{border:0;border-radius:8px;background:#263b59;color:#fff;font-size:10px;font-weight:700;padding:10px 14px}
+#smartDownloadA4:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:650px){.xerox-adjust{width:100%;justify-content:space-between}.xerox-adjust input{flex:1;max-width:180px}.smart-export-actions{width:100%}}
