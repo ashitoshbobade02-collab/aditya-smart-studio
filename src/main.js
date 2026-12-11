@@ -1,5 +1,6 @@
 import "./style.css";
 import "./smart-xerox.js";
+import { invoke } from "@tauri-apps/api/core";
 
 const app = document.querySelector("#app");
 
