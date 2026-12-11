@@ -3,7 +3,7 @@ import "./style.css";
 const modal = document.createElement("div");
 modal.className = "smart-preview-modal";
 modal.id = "smartPreviewModal";
-modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartResetCrop">Reset crop</button><label class="xerox-adjust">Brightness <input id="xeroxBrightness" type="range" min="50" max="150" value="100"></label><label class="xerox-adjust">Contrast <input id="xeroxContrast" type="range" min="50" max="150" value="100"></label><label class="xerox-check"><input id="xeroxGrayscale" type="checkbox"> Black &amp; white</label><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><div class="smart-export-actions"><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button><button type="button" id="smartDownloadA4" disabled>Download A4 page</button></div></footer></section>';
+modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal="true"><header><div><span class="eyebrow">SMART XEROX</span><h2 id="smartPreviewName">Document preview</h2><p id="smartPreviewHelp">Select an area to crop the image.</p></div><button type="button" id="smartPreviewClose" aria-label="Close">×</button></header><div class="smart-preview-tools"><button type="button" id="smartRotateLeft">↶ Rotate left</button><button type="button" id="smartRotateRight">↷ Rotate right</button><button type="button" id="smartAutoCrop">Auto detect document</button><button type="button" id="smartResetCrop">Reset crop</button><label class="xerox-adjust">Brightness <input id="xeroxBrightness" type="range" min="50" max="150" value="100"></label><label class="xerox-adjust">Contrast <input id="xeroxContrast" type="range" min="50" max="150" value="100"></label><label class="xerox-check"><input id="xeroxGrayscale" type="checkbox"> Black &amp; white</label><span>Drag on the image to select the area to keep.</span></div><div class="smart-preview-stage" id="smartPreviewStage"><canvas id="smartPreviewCanvas"></canvas><div id="smartCropBox"></div><iframe id="smartPdfFrame" title="PDF preview"></iframe></div><footer><span id="smartPreviewStatus">Your original file will not be changed.</span><div class="smart-export-actions"><button type="button" id="smartDownloadCrop" disabled>Download cropped image</button><button type="button" id="smartDownloadA4" disabled>Download A4 page</button></div></footer></section>';
 document.body.appendChild(modal);
 
 const $ = selector => modal.querySelector(selector);
@@ -126,6 +126,43 @@ function rotate(degrees) {
   renderPreview();
 }
 
+function autoDetectDocument() {
+  if (!workingCanvas || !previewImage || currentIsPdf) return;
+  const ctx = workingCanvas.getContext("2d", { willReadFrequently: true });
+  const width = workingCanvas.width;
+  const height = workingCanvas.height;
+  const sample = ctx.getImageData(0, 0, width, height);
+  const data = sample.data;
+  const corners = [[0,0],[width-1,0],[0,height-1],[width-1,height-1]];
+  const background = [0,0,0];
+  corners.forEach(([x,y]) => {
+    const i = (y * width + x) * 4;
+    for (let c=0;c<3;c++) background[c] += data[i+c] / 4;
+  });
+  const threshold = 42;
+  let minX=width, minY=height, maxX=-1, maxY=-1;
+  const step = Math.max(1, Math.floor(Math.max(width,height)/1800));
+  for (let y=0;y<height;y+=step) {
+    for (let x=0;x<width;x+=step) {
+      const i=(y*width+x)*4;
+      const distance=Math.abs(data[i]-background[0])+Math.abs(data[i+1]-background[1])+Math.abs(data[i+2]-background[2]);
+      if (distance > threshold*3) {
+        if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+      }
+    }
+  }
+  if(maxX-minX < width*0.12 || maxY-minY < height*0.12) {
+    $("#smartPreviewStatus").textContent="Could not confidently detect document edges. Select the crop manually.";
+    return;
+  }
+  const pad=Math.round(Math.min(width,height)*0.012);
+  const sx=Math.max(0,minX-pad), sy=Math.max(0,minY-pad);
+  const ex=Math.min(width-1,maxX+pad), ey=Math.min(height-1,maxY+pad);
+  crop={x:sx*previewImage.width/width,y:sy*previewImage.height/height,width:(ex-sx)*previewImage.width/width,height:(ey-sy)*previewImage.height/height};
+  drawSelection();
+  $("#smartPreviewStatus").textContent="Suggested document area selected. Check the crop before exporting.";
+}
+
 function resetCrop() {
   if (!previewImage) return;
   crop = { x: 0, y: 0, width: previewImage.width, height: previewImage.height };
@@ -171,6 +208,7 @@ modal.addEventListener("click", event => { if (event.target === modal) closePrev
 $("#smartRotateLeft").addEventListener("click", () => rotate(-90));
 $("#smartRotateRight").addEventListener("click", () => rotate(90));
 $("#smartResetCrop").addEventListener("click", resetCrop);
+$("#smartAutoCrop").addEventListener("click", autoDetectDocument);
 ["xeroxBrightness", "xeroxContrast", "xeroxGrayscale"].forEach(id => {
   $("#" + id).addEventListener("input", () => renderPreview(true));
   $("#" + id).addEventListener("change", () => renderPreview(true));
