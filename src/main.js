@@ -166,8 +166,8 @@ $("#photoPrepare")?.addEventListener("click",async()=>{const item=getImage($("#p
 $("#photoSheetSave")?.addEventListener("click",()=>{if(photoPrepared){const copies=Math.max(1,Math.min(200,Number($("#view-photo input[type=number]").value)||8));const paper=$("#view-photo select:nth-of-type(2)")?.value||"4 × 6 inches";saveCanvas(makeSheet(photoPrepared,photoDims[0],photoDims[1],paper==="A4",copies),"passport-photo-sheet.png")}});
 $("#printPreviewBtn")?.addEventListener("click",()=>{const item=getImage();if(!item)return;const win=window.open("","_blank");if(!win)return showToast("Allow pop-ups for print preview.");win.document.write('<html><head><title>Aditya Smart Studio print</title><style>@page{margin:10mm}body{text-align:center;font-family:Arial}img{max-width:100%;max-height:90vh;object-fit:contain}</style></head><body><img src="'+item.url+'"><script>window.onload=function(){window.print()}<\/script></body></html>');win.document.close();addHistory("PRINT",item.file.name,"Print dialog opened")});
 $("#printSavePreset")?.addEventListener("click",()=>{const selects=$("#view-print select");localStorage.setItem("aditya-smart-studio-printer-preset",JSON.stringify(selects.map(x=>x.value)));showToast("Print options saved on this device.")});
-$("#clearRecentBtn")?.addEventListener("click",()=>{localStorage.removeItem(HISTORY_KEY);renderHistory();showToast("Recent history cleared.")});
-$("#recentList")?.addEventListener("click",e=>{const b=e.target.closest("[data-history-remove]");if(!b)return;const a=historyItems();a.splice(Number(b.dataset.historyRemove),1);localStorage.setItem(HISTORY_KEY,JSON.stringify(a));renderHistory()});
+$("#clearRecentBtn")?.addEventListener("click",async()=>{localStorage.removeItem(HISTORY_KEY);await clearLocalFiles();renderHistory();showToast("Recent history and saved files cleared.")});
+$("#recentList")?.addEventListener("click",e=>{const b=e.target.closest("[data-history-remove]");if(!b)return;const a=historyItems();const removed=a.splice(Number(b.dataset.historyRemove),1)[0];if(removed?.fileId)deleteLocalFile(removed.fileId);localStorage.setItem(HISTORY_KEY,JSON.stringify(a));renderHistory()});
 const prefKey="aditya-smart-studio-prefs-v1";let prefs={remember:false,autoClear:false};try{prefs={...prefs,...JSON.parse(localStorage.getItem(prefKey)||"{}")}}catch(e){}
 if($("#settingRemember"))$("#settingRemember").checked=prefs.remember;
 if($("#settingAutoClear"))$("#settingAutoClear").checked=prefs.autoClear;
@@ -223,6 +223,7 @@ $("#addMoreBtn").addEventListener("click", browseFiles);
 $("#clearBtn").addEventListener("click", () => {
   queue.forEach(item => URL.revokeObjectURL(item.url));
   queue.length = 0;
+  clearLocalFiles();
   renderQueue();
 });
 $("#fileList").addEventListener("click", event => {
