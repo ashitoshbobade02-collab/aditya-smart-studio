@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // GitHub Pages serves this project from /aditya-smart-studio/.
+  // Tauri and local development use relative asset paths.
+  base: process.env.GITHUB_PAGES === "true" ? "/aditya-smart-studio/" : "./",
   clearScreen: false,
   server: {
     host: "0.0.0.0",
