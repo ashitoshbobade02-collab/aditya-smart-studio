@@ -55,7 +55,7 @@ app.innerHTML = `
         <div class="welcome"><div><h2>Prepare identity card documents</h2><p>Crop and arrange a customer's existing card image. Printed identity details are never altered.</p></div></div>
         <div class="tool-card"><h3>Choose an ID card preset</h3><div class="preset-grid" id="idPresets"><button class="preset">Aadhaar</button><button class="preset">Voter ID</button><button class="preset">ABHA</button><button class="preset">Ayushman</button><button class="preset">Other ID</button></div>
           <p class="muted-copy">Standard card crop is 85.6 × 54 mm. Choose separate front and back images below. Export each side or an A4 sheet.</p>
-          <button class="secondary-btn" data-go-import>＋ Import ID card files</button>
+          <button class="secondary-btn" type="button" data-id-import>＋ Import ID card files</button>
         </div>
         <div class="info-banner">Select an imported image, prepare a standard 85.6 × 54 mm card crop, then export card-size or A4 output.</div>
       </section>
@@ -272,6 +272,7 @@ function browseFiles() { input.click(); }
 
 input.addEventListener("change", event => {
   addFiles(event.target.files);
+  input.accept = ".jpg,.jpeg,.png,.webp,.pdf,application/pdf,image/jpeg,image/png,image/webp";
   input.value = "";
 });
 
@@ -305,8 +306,12 @@ $("#fileList").addEventListener("click", event => {
 $("#continueBtn").addEventListener("click", () => { const first=$("#fileList [data-preview]"); if(first) first.click(); });
 $("#helpBtn").addEventListener("click", () => showToast("Download customer attachments from WhatsApp, then import them here."));
 $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => openView(button.dataset.view)));
-$$("[data-go-import]").forEach(button => button.addEventListener("click", () => {
+$("[data-go-import]").forEach(button => button.addEventListener("click", () => {
   openView("xerox");
+  browseFiles();
+}));
+$("[data-id-import]").forEach(button => button.addEventListener("click", () => {
+  input.accept = "image/jpeg,image/png,image/webp";
   browseFiles();
 }));
 $$(".preset").forEach(button => button.addEventListener("click", () => {
