@@ -7,7 +7,8 @@ modal.innerHTML = '<section class="smart-preview-panel" role="dialog" aria-modal
 document.body.appendChild(modal);
 
 const $ = (selector) => modal.querySelector(selector);
-let image = null;
+let previewImage = null;
+let workingCanvas = null;
 let crop = null;
 let drag = null;
 let currentName = "document";
@@ -15,33 +16,52 @@ let currentIsPdf = false;
 
 function drawSelection() {
   const box = $("#smartCropBox");
-  if (!crop || !image) { box.style.display = "none"; return; }
+  const canvas = $("#smartPreviewCanvas");
+  if (!crop || !previewImage) {
+    box.style.display = "none";
+    return;
+  }
   box.style.display = "block";
   const stageRect = $("#smartPreviewStage").getBoundingClientRect();
-  const canvasRect = $("#smartPreviewCanvas").getBoundingClientRect();
-  const scaleX = canvasRect.width / image.width;
-  const scaleY = canvasRect.height / image.height;
+  const canvasRect = canvas.getBoundingClientRect();
+  const scaleX = canvasRect.width / previewImage.width;
+  const scaleY = canvasRect.height / previewImage.height;
   box.style.left = (canvasRect.left - stageRect.left + crop.x * scaleX) + "px";
   box.style.top = (canvasRect.top - stageRect.top + crop.y * scaleY) + "px";
   box.style.width = (crop.width * scaleX) + "px";
   box.style.height = (crop.height * scaleY) + "px";
 }
 
-function fitCanvas(source) {
+function makeWorkingCanvas(source) {
+  const maxDimension = 9000;
+  const maxPixels = 36000000;
+  const dimensionScale = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
+  const pixelScale = Math.min(1, Math.sqrt(maxPixels / (source.naturalWidth * source.naturalHeight)));
+  const scale = Math.min(dimensionScale, pixelScale);
+  const result = document.createElement("canvas");
+  result.width = Math.max(1, Math.round(source.naturalWidth * scale));
+  result.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  result.getContext("2d", { alpha: false }).drawImage(source, 0, 0, result.width, result.height);
+  return result;
+}
+
+function renderPreview() {
   const canvas = $("#smartPreviewCanvas");
-  const scale = Math.min(1, 2200 / Math.max(source.width, source.height));
-  canvas.width = Math.max(1, Math.round(source.width * scale));
-  canvas.height = Math.max(1, Math.round(source.height * scale));
-  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
-  image = { width: canvas.width, height: canvas.height };
+  const scale = Math.min(1, 2200 / Math.max(workingCanvas.width, workingCanvas.height));
+  canvas.width = Math.max(1, Math.round(workingCanvas.width * scale));
+  canvas.height = Math.max(1, Math.round(workingCanvas.height * scale));
+  canvas.getContext("2d", { alpha: false }).drawImage(workingCanvas, 0, 0, canvas.width, canvas.height);
+  previewImage = { width: canvas.width, height: canvas.height };
   crop = { x: 0, y: 0, width: canvas.width, height: canvas.height };
   drawSelection();
+  $("#smartDownloadCrop").disabled = false;
 }
 
 function closePreview() {
   modal.classList.remove("open");
   $("#smartPdfFrame").src = "about:blank";
-  image = null;
+  previewImage = null;
+  workingCanvas = null;
   crop = null;
   drag = null;
 }
@@ -64,26 +84,40 @@ function openPreview(url, name, isPdf) {
   }
 
   const source = new Image();
-  source.onload = () => fitCanvas(source);
+  source.onload = () => {
+    try {
+      workingCanvas = makeWorkingCanvas(source);
+      renderPreview();
+    } catch (error) {
+      $("#smartPreviewStatus").textContent = "This image is too large for the browser to prepare. Try a smaller image.";
+      console.error("Smart Xerox image preparation failed:", error);
+    }
+  };
   source.onerror = () => { $("#smartPreviewStatus").textContent = "This image could not be previewed."; };
   source.src = url;
 }
 
 function rotate(degrees) {
-  const canvas = $("#smartPreviewCanvas");
-  if (!image || currentIsPdf) return;
-  const old = document.createElement("canvas");
-  old.width = canvas.width;
-  old.height = canvas.height;
-  old.getContext("2d").drawImage(canvas, 0, 0);
-  canvas.width = old.height;
-  canvas.height = old.width;
-  const ctx = canvas.getContext("2d");
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(degrees * Math.PI / 180);
-  ctx.drawImage(old, -old.width / 2, -old.height / 2);
-  image = { width: canvas.width, height: canvas.height };
-  crop = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  if (!previewImage || !workingCanvas || currentIsPdf) return;
+
+  const rotateCanvas = (source) => {
+    const result = document.createElement("canvas");
+    result.width = source.height;
+    result.height = source.width;
+    const ctx = result.getContext("2d", { alpha: false });
+    ctx.translate(result.width / 2, result.height / 2);
+    ctx.rotate(degrees * Math.PI / 180);
+    ctx.drawImage(source, -source.width / 2, -source.height / 2);
+    return result;
+  };
+
+  workingCanvas = rotateCanvas(workingCanvas);
+  renderPreview();
+}
+
+function resetCrop() {
+  if (!previewImage) return;
+  crop = { x: 0, y: 0, width: previewImage.width, height: previewImage.height };
   drawSelection();
 }
 
@@ -91,25 +125,21 @@ $("#smartPreviewClose").addEventListener("click", closePreview);
 modal.addEventListener("click", event => { if (event.target === modal) closePreview(); });
 $("#smartRotateLeft").addEventListener("click", () => rotate(-90));
 $("#smartRotateRight").addEventListener("click", () => rotate(90));
-$("#smartResetCrop").addEventListener("click", () => {
-  if (!image) return;
-  crop = { x: 0, y: 0, width: image.width, height: image.height };
-  drawSelection();
-});
+$("#smartResetCrop").addEventListener("click", resetCrop);
 
 const canvas = $("#smartPreviewCanvas");
 canvas.addEventListener("pointerdown", event => {
-  if (!image) return;
+  if (!previewImage) return;
   const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * canvas.width / rect.width;
-  const y = (event.clientY - rect.top) * canvas.height / rect.height;
+  const x = Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * canvas.width / rect.width));
+  const y = Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * canvas.height / rect.height));
   drag = { x, y };
   crop = { x, y, width: 0, height: 0 };
   canvas.setPointerCapture(event.pointerId);
   drawSelection();
 });
 canvas.addEventListener("pointermove", event => {
-  if (!drag || !image) return;
+  if (!drag || !previewImage) return;
   const rect = canvas.getBoundingClientRect();
   const x = Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * canvas.width / rect.width));
   const y = Math.max(0, Math.min(canvas.height, (event.clientY - rect.top) * canvas.height / rect.height));
@@ -117,32 +147,47 @@ canvas.addEventListener("pointermove", event => {
   drawSelection();
 });
 canvas.addEventListener("pointerup", () => {
-  if (crop && (crop.width < 5 || crop.height < 5)) crop = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  if (!drag) return;
+  if (crop && (crop.width < 5 || crop.height < 5)) resetCrop();
   drag = null;
+  drawSelection();
+});
+canvas.addEventListener("pointercancel", () => {
+  drag = null;
+  if (crop && (crop.width < 5 || crop.height < 5)) resetCrop();
   drawSelection();
 });
 
 $("#smartDownloadCrop").addEventListener("click", () => {
-  if (!image || !crop || currentIsPdf || crop.width < 2 || crop.height < 2) return;
+  if (!workingCanvas || !previewImage || !crop || currentIsPdf || crop.width < 2 || crop.height < 2) return;
+
+  const scaleX = workingCanvas.width / previewImage.width;
+  const scaleY = workingCanvas.height / previewImage.height;
+  const sx = Math.max(0, Math.floor(crop.x * scaleX));
+  const sy = Math.max(0, Math.floor(crop.y * scaleY));
+  const sw = Math.min(workingCanvas.width - sx, Math.max(1, Math.ceil(crop.width * scaleX)));
+  const sh = Math.min(workingCanvas.height - sy, Math.max(1, Math.ceil(crop.height * scaleY)));
   const output = document.createElement("canvas");
-  output.width = Math.round(crop.width);
-  output.height = Math.round(crop.height);
-  output.getContext("2d").drawImage(canvas, crop.x, crop.y, crop.width, crop.height, 0, 0, output.width, output.height);
+  output.width = sw;
+  output.height = sh;
+  output.getContext("2d", { alpha: false }).drawImage(workingCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
   output.toBlob(blob => {
-    if (!blob) return;
+    if (!blob) {
+      $("#smartPreviewStatus").textContent = "Could not create the cropped image. Please try again.";
+      return;
+    }
     const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.href = url;
+    const downloadUrl = URL.createObjectURL(blob);
+    link.href = downloadUrl;
     link.download = currentName.replace(/\.[^.]+$/, "") + "-cropped.png";
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    $("#smartPreviewStatus").textContent = "Cropped copy downloaded. Original file remains unchanged.";
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    $("#smartPreviewStatus").textContent = "High-resolution cropped copy downloaded. Original file remains unchanged.";
   }, "image/png");
 });
 
-$("#smartPreviewStage").addEventListener("pointerup", () => {
-  if (!currentIsPdf && image) $("#smartDownloadCrop").disabled = false;
-});
+window.addEventListener("resize", drawSelection);
 
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-preview]");
