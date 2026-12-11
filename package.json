@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",
-    "pdfjs-dist": "^4.10.38"
+    "pdfjs-dist": "^4.10.38",
+    "jspdf": "^2.5.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.8.4",
