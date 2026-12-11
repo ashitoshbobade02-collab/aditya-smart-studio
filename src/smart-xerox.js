@@ -52,7 +52,8 @@ function getImageFilter() {
   return `${grayscale}brightness(${brightness}%) contrast(${contrast}%)`;
 }
 
-function renderPreview() {
+function renderPreview(preserveCrop = false) {
+  const previousCrop = preserveCrop && crop ? { ...crop } : null;
   const canvas = $("#smartPreviewCanvas");
   const scale = Math.min(1, 2200 / Math.max(workingCanvas.width, workingCanvas.height));
   canvas.width = Math.max(1, Math.round(workingCanvas.width * scale));
@@ -62,7 +63,7 @@ function renderPreview() {
   previewContext.drawImage(workingCanvas, 0, 0, canvas.width, canvas.height);
   previewContext.filter = "none";
   previewImage = { width: canvas.width, height: canvas.height };
-  crop = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  crop = previousCrop || { x: 0, y: 0, width: canvas.width, height: canvas.height };
   drawSelection();
   function createCroppedCanvas() {
   if (!workingCanvas || !previewImage || !crop || currentIsPdf || crop.width < 2 || crop.height < 2) return null;
