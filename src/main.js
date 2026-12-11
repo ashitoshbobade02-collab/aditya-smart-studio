@@ -2,6 +2,9 @@ import "./style.css";
 import "./smart-xerox.js";
 import { invoke } from "@tauri-apps/api/core";
 import { jsPDF } from "jspdf";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const app = document.querySelector("#app");
 
@@ -181,6 +184,43 @@ window.addEventListener("beforeunload",()=>{if(prefs.autoClear){localStorage.rem
   if (added) showToast(`${added} file${added === 1 ? "" : "s"} imported.`);
   if (rejected) showToast(`${rejected} unsupported file(s) skipped. Use JPG, PNG, WEBP or PDF.`);
   if (accepted.length && !added && !rejected) showToast("These files are already in the import queue.");
+
+
+$("#batchPdfBtn")?.addEventListener("click",async()=>{
+ if(!queue.length){showToast("Import documents first.");return}
+ try{
+  const pages=[];
+  for(const item of queue){
+   if(item.isPdf){
+    const source=await pdfjsLib.getDocument({data:await item.file.arrayBuffer()}).promise;
+    for(let n=1;n<=source.numPages;n++){
+     const page=await source.getPage(n),viewport=page.getViewport({scale:1.6}),canvas=document.createElement("canvas");
+     canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+     await page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport}).promise;
+     pages.push(canvas);
+    }
+   }else{
+    const image=await loadImage(item.file),canvas=document.createElement("canvas");
+    canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext("2d").drawImage(image,0,0);
+    pages.push(canvas);
+   }
+  }
+  if(!pages.length){showToast("No printable pages found.");return}
+  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const margin=10,gap=5,cellW=92.5,cellH=89;
+  for(let i=0;i<pages.length;i++){
+   if(i>0&&i%6===0)pdf.addPage();
+   const canvas=pages[i],ratio=Math.min((cellW-4)/canvas.width,(cellH-4)/canvas.height);
+   const w=canvas.width*ratio,h=canvas.height*ratio,col=i%2,row=Math.floor((i%6)/2);
+   const x=margin+col*(cellW+gap)+(cellW-w)/2,y=margin+row*(cellH+gap)+(cellH-h)/2;
+   pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",x,y,w,h);
+   pdf.setDrawColor(180);pdf.rect(margin+col*(cellW+gap),margin+row*(cellH+gap),cellW,cellH);
+  }
+  pdf.save("aditya-smart-studio-batch-a4.pdf");
+  addHistory("BATCH",pages.length+" pages","A4 batch PDF created");
+  showToast("A4 batch PDF created with "+pages.length+" page(s).");
+ }catch(error){showToast("Batch export failed: "+error.message)}
+});
 
 function addFiles(fileList) {
   const files = [...fileList];
