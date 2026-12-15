@@ -4,6 +4,7 @@ import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
@@ -136,6 +137,15 @@ public class StudioApp extends Application {
     }
 
     private void showWorkspace(String name) {
+        if (name.equals("Passport Photo Studio")) {
+            PassportPhotoStudio passport = new PassportPhotoStudio();
+            Node view = passport.createView(this::showHome, root.getScene() == null ? null : root.getScene().getWindow());
+            ScrollPane scroll = new ScrollPane(view);
+            scroll.setFitToWidth(true);
+            scroll.getStyleClass().add("page-scroll");
+            root.setCenter(scroll);
+            return;
+        }
         VBox workspace = new VBox(16);
         workspace.setPadding(new Insets(38, 34, 48, 34));
         Label title = new Label(name);
