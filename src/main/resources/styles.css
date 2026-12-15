@@ -49,3 +49,17 @@
 .page-scroll, .page-scroll > .viewport {
     -fx-background-color: #f5f7fb;
 }
+
+.studio-panel {
+    -fx-background-color: white;
+    -fx-background-radius: 14;
+    -fx-border-color: #e5e9f0;
+    -fx-border-radius: 14;
+    -fx-padding: 20;
+}
+.preview-frame {
+    -fx-background-color: #f5f7fb;
+    -fx-background-radius: 10;
+    -fx-border-color: #e1e6ef;
+    -fx-border-radius: 10;
+}
