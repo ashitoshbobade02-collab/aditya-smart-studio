@@ -202,18 +202,14 @@ public final class PassportPhotoStudio {
         if (sourceImage == null || !selection.isVisible()) return;
         double endX = clamp(event.getX(), displayX, displayX + displayW);
         double endY = clamp(event.getY(), displayY, displayY + displayH);
-        double maxW = Math.max(0, endX - dragStartX);
-        double maxH = Math.max(0, endY - dragStartY);
-        double width = Math.min(maxW, maxH * selectionAspect);
+        double rawW = Math.abs(endX - dragStartX);
+        double rawH = Math.abs(endY - dragStartY);
+        double width = Math.min(rawW, rawH * selectionAspect);
         double height = width / selectionAspect;
-        width = Math.min(width, displayX + displayW - dragStartX);
-        height = width / selectionAspect;
-        if (height > displayY + displayH - dragStartY) {
-            height = displayY + displayH - dragStartY;
-            width = height * selectionAspect;
-        }
-        selection.setX(dragStartX);
-        selection.setY(dragStartY);
+        double x = endX >= dragStartX ? dragStartX : dragStartX - width;
+        double y = endY >= dragStartY ? dragStartY : dragStartY - height;
+        selection.setX(x);
+        selection.setY(y);
         selection.setWidth(Math.max(0, width));
         selection.setHeight(Math.max(0, height));
     }
@@ -284,12 +280,13 @@ public final class PassportPhotoStudio {
             return;
         }
         double scale = sheetCanvas.getWidth() / SHEET_W;
+        Image previewPhoto = toFxImage(croppedPhoto);
         for (int i = 0; i < copies; i++) {
             int col = i % 4;
             int row = i / 4;
             double x = (LEFT + col * (PHOTO_W + GAP)) * scale;
             double y = (TOP + row * (PHOTO_H + GAP)) * scale;
-            g.drawImage(toFxImage(croppedPhoto), x, y, PHOTO_W * scale, PHOTO_H * scale);
+            g.drawImage(previewPhoto, x, y, PHOTO_W * scale, PHOTO_H * scale);
         }
         g.setFill(Color.web("#5269c8"));
         g.fillText(copies + " / 8 photos", 12, 18);
