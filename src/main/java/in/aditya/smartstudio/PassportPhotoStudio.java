@@ -19,6 +19,13 @@ import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.IIOImage;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.ImageTypeSpecifier;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -328,11 +335,33 @@ public final class PassportPhotoStudio {
         if (output == null) return;
         if (!output.getName().toLowerCase().endsWith(".png")) output = new File(output.getParentFile(), output.getName() + ".png");
         try {
-            if (!ImageIO.write(createSheet(), "png", output)) throw new IOException("PNG writer is unavailable.");
+            writePng300Dpi(createSheet(), output);
             sheetStatus.setText("Saved: " + output.getAbsolutePath());
             new Alert(Alert.AlertType.INFORMATION, "4×6 sheet exported at 1800 × 1200 pixels (300 DPI raster dimensions).").showAndWait();
         } catch (IOException ex) {
             showError("Export failed", ex.getMessage());
+        }
+    }
+
+
+    private void writePng300Dpi(BufferedImage sheet, File output) throws IOException {
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("png").next();
+        ImageWriteParam params = writer.getDefaultWriteParam();
+        ImageTypeSpecifier imageType = ImageTypeSpecifier.createFromRenderedImage(sheet);
+        IIOMetadata metadata = writer.getDefaultImageMetadata(imageType, params);
+        String format = "javax_imageio_png_1.0";
+        org.w3c.dom.Node root = metadata.getAsTree(format);
+        IIOMetadataNode phys = new IIOMetadataNode("pHYs");
+        phys.setAttribute("pixelsPerUnitXAxis", "11811");
+        phys.setAttribute("pixelsPerUnitYAxis", "11811");
+        phys.setAttribute("unitSpecifier", "meter");
+        root.appendChild(phys);
+        metadata.setFromTree(format, root);
+        try (ImageOutputStream stream = ImageIO.createImageOutputStream(output)) {
+            writer.setOutput(stream);
+            writer.write(null, new IIOImage(sheet, null, metadata), params);
+        } finally {
+            writer.dispose();
         }
     }
 
