@@ -1,0 +1,51 @@
+.root {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-background-color: #f5f7fb;
+}
+.app-root { -fx-background-color: #f5f7fb; }
+.top-bar {
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent #e7eaf0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.brand { -fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: #172033; }
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #4b5568;
+    -fx-font-size: 14px;
+    -fx-padding: 9 13;
+    -fx-cursor: hand;
+}
+.nav-button:hover { -fx-background-color: #f0f3f9; -fx-background-radius: 8; }
+.eyebrow { -fx-text-fill: #5269c8; -fx-font-size: 11px; -fx-font-weight: 700; }
+.hero-title { -fx-text-fill: #172033; -fx-font-size: 34px; -fx-font-weight: 700; }
+.subtitle { -fx-text-fill: #687386; -fx-font-size: 15px; }
+.search-field {
+    -fx-background-color: white;
+    -fx-border-color: #dce2ec;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 15;
+    -fx-font-size: 14px;
+}
+.section-title { -fx-text-fill: #172033; -fx-font-size: 21px; -fx-font-weight: 700; }
+.tool-list { -fx-padding: 2 0 10 0; }
+.tool-card {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #e5e9f0;
+    -fx-border-radius: 12;
+}
+.tool-card:hover { -fx-background-color: #fbfcff; -fx-border-color: #b9c5ee; }
+.tool-title { -fx-text-fill: #202b40; -fx-font-size: 15px; -fx-font-weight: 700; }
+.tool-description { -fx-text-fill: #778195; -fx-font-size: 12px; }
+.arrow { -fx-text-fill: #6879ca; -fx-font-size: 25px; }
+.primary-button {
+    -fx-background-color: #5269c8;
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+    -fx-padding: 10 16;
+}
+.page-scroll, .page-scroll > .viewport {
+    -fx-background-color: #f5f7fb;
+}
