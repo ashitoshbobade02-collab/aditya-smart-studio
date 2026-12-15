@@ -63,3 +63,20 @@
     -fx-border-color: #e1e6ef;
     -fx-border-radius: 10;
 }
+
+.crop-work-area {
+    -fx-background-color: #f8f9fc;
+    -fx-border-color: #dce2ec;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+.sheet-preview-frame {
+    -fx-background-color: #eef1f7;
+    -fx-background-radius: 10;
+    -fx-border-color: #dce2ec;
+    -fx-border-radius: 10;
+    -fx-alignment: center;
+}
+.studio-panel .label {
+    -fx-text-fill: #344054;
+}
